@@ -1,0 +1,160 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  CloudScale capstone - basic AWS stack: one EC2 instance (Docker app) with
+  security groups and an Amazon RDS PostgreSQL database.
+  NOTE: check AWS Billing / free-tier eligibility before creating, and delete
+  the stack after the demo to avoid charges. This template creates the
+  infrastructure; deploy the app code as described in docs/AWS_DEPLOYMENT.md
+  (or set RepoUrl so user data clones and starts it).
+
+Parameters:
+  KeyName:
+    Type: AWS::EC2::KeyPair::KeyName
+    Description: Existing EC2 key pair for SSH access
+  InstanceType:
+    Type: String
+    Default: t3.micro
+    AllowedValues: [t3.micro, t2.micro]
+    Description: EC2 instance type (free-tier eligible on eligible accounts)
+  AmiId:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id
+    Description: Ubuntu 24.04 LTS AMI (resolved per region via SSM)
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+    Description: VPC for the instance and database (default VPC works)
+  SubnetIds:
+    Type: List<AWS::EC2::Subnet::Id>
+    Description: At least two subnets in different AZs (RDS subnet group)
+  SshAllowedCidr:
+    Type: String
+    Description: Your public IP in CIDR form for SSH, e.g. 203.0.113.10/32
+    AllowedPattern: "^([0-9]{1,3}\\.){3}[0-9]{1,3}/32$"
+    ConstraintDescription: Use a single /32 address (your IP), never 0.0.0.0/0
+  DbUsername:
+    Type: String
+    Default: cloudscale
+    Description: RDS master username
+  DbPassword:
+    Type: String
+    NoEcho: true
+    MinLength: 12
+    Description: RDS master password (stored nowhere in this template)
+  RepoUrl:
+    Type: String
+    Default: ""
+    Description: Optional public GitHub repo URL; user data clones and starts the app
+
+Resources:
+  AppSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: CloudScale EC2 - HTTP/HTTPS public, SSH from admin IP only
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 80
+          ToPort: 80
+          CidrIp: 0.0.0.0/0
+          Description: HTTP (put an ALB in front for production)
+        - IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          CidrIp: 0.0.0.0/0
+          Description: HTTPS
+        - IpProtocol: tcp
+          FromPort: 22
+          ToPort: 22
+          CidrIp: !Ref SshAllowedCidr
+          Description: SSH from administrator IP only
+      Tags:
+        - Key: Name
+          Value: cloudscale-ec2-sg
+
+  DbSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: CloudScale RDS - PostgreSQL only from the EC2 security group
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 5432
+          ToPort: 5432
+          SourceSecurityGroupId: !Ref AppSecurityGroup
+          Description: PostgreSQL from app instances only
+      Tags:
+        - Key: Name
+          Value: cloudscale-rds-sg
+
+  DbSubnetGroup:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: CloudScale RDS subnets
+      SubnetIds: !Ref SubnetIds
+
+  Database:
+    Type: AWS::RDS::DBInstance
+    Properties:
+      DBInstanceIdentifier: cloudscale-db
+      Engine: postgres
+      EngineVersion: "16"
+      DBInstanceClass: db.t3.micro
+      AllocatedStorage: "20"
+      StorageType: gp3
+      DBName: cloudscale
+      MasterUsername: !Ref DbUsername
+      MasterUserPassword: !Ref DbPassword
+      DBSubnetGroupName: !Ref DbSubnetGroup
+      VPCSecurityGroups:
+        - !Ref DbSecurityGroup
+      PubliclyAccessible: false
+      BackupRetentionPeriod: 1
+      DeletionProtection: false
+      Tags:
+        - Key: Name
+          Value: cloudscale-db
+
+  AppInstance:
+    Type: AWS::EC2::Instance
+    Properties:
+      InstanceType: !Ref InstanceType
+      ImageId: !Ref AmiId
+      KeyName: !Ref KeyName
+      SubnetId: !Select [0, !Ref SubnetIds]
+      SecurityGroupIds:
+        - !Ref AppSecurityGroup
+      Tags:
+        - Key: Name
+          Value: cloudscale-app
+      UserData:
+        Fn::Base64: !Sub |
+          #!/usr/bin/env bash
+          set -euo pipefail
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update -y
+          apt-get install -y docker.io git curl
+          systemctl enable --now docker
+          REPO_URL="${RepoUrl}"
+          if [ -n "$REPO_URL" ]; then
+            git clone "$REPO_URL" /opt/cloudscale-app
+            cd /opt/cloudscale-app
+            docker build -t cloudscale-app .
+            # Demo mode until the operator creates .env with the RDS
+            # DATABASE_URL and SESSION_SECRET (see docs/AWS_DEPLOYMENT.md).
+            docker run -d --name cloudscale --restart unless-stopped \
+              -e NODE_ENV=production -e PORT=3000 -p 80:3000 cloudscale-app
+          fi
+
+Outputs:
+  AppPublicDns:
+    Description: EC2 public DNS (deployment link after app deploy)
+    Value: !GetAtt AppInstance.PublicDnsName
+  AppPublicIp:
+    Description: EC2 public IP
+    Value: !GetAtt AppInstance.PublicIp
+  DatabaseEndpoint:
+    Description: RDS PostgreSQL endpoint hostname for DATABASE_URL
+    Value: !GetAtt Database.Endpoint.Address
+  DatabasePort:
+    Description: RDS PostgreSQL port
+    Value: !GetAtt Database.Endpoint.Port

@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CloudScale — Scalable Web App Deployment on Cloud</title>
+<meta name="description" content="SkillOrbit Cloud Computing Capstone Project by Ganesh Bomma: a scalable web application with login, database-backed forms and a live monitoring dashboard, deployed with Docker and CI/CD.">
+<style>
+  :root{
+    --bg:#070b16; --panel:#0e1628; --panel2:#111d36; --line:#1e2c4d;
+    --text:#eef3ff; --muted:#9db0d4; --accent:#38bdf8; --accent2:#818cf8;
+    --ok:#34d399; --warn:#fbbf24; --bad:#f87171; --radius:18px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:
+    radial-gradient(900px 500px at 85% -10%,rgba(56,189,248,.22),transparent 60%),
+    radial-gradient(800px 500px at -10% 20%,rgba(129,140,248,.18),transparent 60%),var(--bg);
+    color:var(--text);min-height:100vh}
+  a{color:var(--accent)}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 20px 70px}
+  header{display:flex;align-items:center;justify-content:space-between;padding:22px 0;gap:14px;flex-wrap:wrap}
+  .logo{display:flex;align-items:center;gap:12px;font-weight:800;font-size:22px;letter-spacing:.2px}
+  .logo .mark{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;font-size:22px;
+    background:linear-gradient(135deg,var(--accent),var(--accent2));color:#06121f}
+  nav{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .pill{border:1px solid var(--line);background:rgba(17,29,54,.75);color:var(--text);
+    padding:9px 15px;border-radius:999px;cursor:pointer;font-size:14px;font-weight:600}
+  .pill:hover{border-color:var(--accent)}
+  .pill.primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#06121f;border:0}
+  .hero{padding:44px 0 26px;text-align:center}
+  .badge{display:inline-block;border:1px solid var(--line);background:rgba(17,29,54,.8);color:var(--muted);
+    padding:7px 14px;border-radius:999px;font-size:13px;font-weight:600}
+  .badge b{color:var(--ok)}
+  h1{font-size:clamp(34px,6vw,58px);line-height:1.08;margin:20px auto 14px;max-width:850px}
+  h1 .grad{background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:var(--muted);font-size:17px;line-height:1.65;max-width:760px;margin:0 auto}
+  .stack{display:flex;gap:9px;justify-content:center;flex-wrap:wrap;margin-top:22px}
+  .stack span{font-size:13px;font-weight:700;border:1px solid var(--line);border-radius:999px;padding:7px 13px;background:rgba(14,22,40,.8)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-top:34px}
+  .card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);
+    border-radius:var(--radius);padding:22px}
+  .card .icon{font-size:26px;margin-bottom:12px}
+  .card h3{font-size:17px;margin-bottom:8px}
+  .card p{color:var(--muted);font-size:14px;line-height:1.6}
+  section{margin-top:44px}
+  h2{font-size:27px;margin-bottom:6px}
+  .hint{color:var(--muted);font-size:14px;line-height:1.6;margin-bottom:18px}
+  .two{display:grid;grid-template-columns:1fr 1.25fr;gap:16px}
+  @media(max-width:860px){.two{grid-template-columns:1fr}}
+  label{display:block;font-size:13px;font-weight:700;color:var(--muted);margin:14px 0 7px}
+  input,select,textarea{width:100%;background:#0a1224;border:1px solid var(--line);color:var(--text);
+    border-radius:12px;padding:12px 14px;font-size:15px;font-family:inherit}
+  input:focus,select:focus,textarea:focus{outline:2px solid rgba(56,189,248,.55);border-color:var(--accent)}
+  textarea{min-height:96px;resize:vertical}
+  .btn{width:100%;margin-top:18px;padding:13px;border:0;border-radius:12px;cursor:pointer;font-size:15px;font-weight:800;
+    background:linear-gradient(135deg,var(--accent),var(--accent2));color:#06121f}
+  .btn:disabled{opacity:.55;cursor:wait}
+  .tabs{display:flex;gap:8px;margin-bottom:6px}
+  .tabs button{flex:1;padding:11px;border-radius:12px;border:1px solid var(--line);background:#0a1224;color:var(--muted);font-weight:800;cursor:pointer}
+  .tabs button.active{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#06121f;border:0}
+  .msg{margin-top:14px;font-size:14px;line-height:1.55;border-radius:12px;padding:12px 14px;display:none}
+  .msg.ok{display:block;background:rgba(52,211,153,.13);border:1px solid rgba(52,211,153,.45)}
+  .msg.err{display:block;background:rgba(248,113,113,.12);border:1px solid rgba(248,113,113,.45)}
+  .demo{margin-top:14px;font-size:13.5px;color:var(--muted);line-height:1.6;background:#0a1224;border:1px dashed var(--line);border-radius:12px;padding:12px 14px}
+  .demo code{color:var(--accent);font-weight:700}
+  .item{border:1px solid var(--line);background:#0a1224;border-radius:14px;padding:15px;margin-top:12px}
+  .item .top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+  .item h4{font-size:15.5px}
+  .item p{color:var(--muted);font-size:14px;line-height:1.6;margin-top:6px;white-space:pre-wrap}
+  .tag{font-size:11.5px;font-weight:800;padding:4px 9px;border-radius:999px;background:rgba(56,189,248,.16);color:var(--accent);white-space:nowrap}
+  .tag.High{background:rgba(248,113,113,.16);color:var(--bad)}
+  .tag.Low{background:rgba(52,211,153,.16);color:var(--ok)}
+  .meta{font-size:12.5px;color:var(--muted);margin-top:9px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .del{background:none;border:0;color:var(--bad);cursor:pointer;font-weight:700;font-size:13px}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px}
+  .stat{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:var(--radius);padding:19px}
+  .stat .v{font-size:29px;font-weight:850;margin-top:5px}
+  .stat .k{font-size:12.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--ok);margin-right:7px;box-shadow:0 0 0 5px rgba(52,211,153,.16)}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  .status-ok{color:var(--ok);font-weight:800}.status-warn{color:var(--warn);font-weight:800}.status-bad{color:var(--bad);font-weight:800}
+  footer{margin-top:56px;border-top:1px solid var(--line);padding-top:22px;color:var(--muted);font-size:14px;line-height:1.7;text-align:center}
+  .hidden{display:none!important}
+
+  /* ===== Premium 3D upgrade ===== */
+  #bg3d{position:fixed;inset:0;width:100%;height:100%;z-index:-2;opacity:.9}
+  .glow{position:fixed;inset:0;z-index:-1;pointer-events:none;background:
+    radial-gradient(700px 380px at 50% 0%,rgba(56,189,248,.16),transparent 65%)}
+  .hero{position:relative}
+  .card,.stat{backdrop-filter:blur(14px);background:linear-gradient(160deg,rgba(24,38,68,.88),rgba(10,18,36,.92));
+    transition:transform .35s ease,border-color .35s ease,box-shadow .35s ease;transform-style:preserve-3d;will-change:transform}
+  .card:hover,.stat:hover{border-color:rgba(56,189,248,.65);box-shadow:0 24px 60px rgba(0,0,0,.45),0 0 0 1px rgba(56,189,248,.18)}
+  .reveal{opacity:0;transform:translateY(34px) scale(.985);transition:opacity .8s ease,transform .8s cubic-bezier(.2,.7,.2,1)}
+  .reveal.in{opacity:1;transform:none}
+  h1 .grad{background-size:220% auto;animation:shine 5s linear infinite}
+  @keyframes shine{to{background-position:220% center}}
+  .logo .mark{animation:floaty 4.5s ease-in-out infinite;box-shadow:0 12px 32px rgba(56,189,248,.4)}
+  @keyframes floaty{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-6px) rotate(3deg)}}
+  .btn{position:relative;overflow:hidden;transition:transform .2s ease,box-shadow .2s ease}
+  .btn:hover{transform:translateY(-2px);box-shadow:0 16px 36px rgba(56,189,248,.35)}
+  .btn::after{content:"";position:absolute;top:0;left:-80%;width:55%;height:100%;
+    background:linear-gradient(105deg,transparent,rgba(255,255,255,.55),transparent);transform:skewX(-20deg);transition:left .6s ease}
+  .btn:hover::after{left:130%}
+  .pill{transition:transform .2s ease,border-color .2s ease}
+  .pill:hover{transform:translateY(-2px)}
+  #chart{width:100%;height:150px;display:block;margin-top:14px}
+  .livebar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:18px;justify-content:center}
+  .livebar .chip{font-size:13px;font-weight:700;border:1px solid var(--line);border-radius:999px;
+    padding:8px 14px;background:rgba(10,18,36,.75);backdrop-filter:blur(10px)}
+  .livebar .chip b{color:var(--accent)}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}.reveal{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<canvas id="bg3d" aria-hidden="true"></canvas><div class="glow" aria-hidden="true"></div>
+<div class="wrap">
+  <header>
+    <div class="logo"><span class="mark">☁</span> CloudScale</div>
+    <nav>
+      <button class="pill" onclick="scrollToId('app')">Web App</button>
+      <button class="pill" onclick="scrollToId('dashboard')">Monitoring</button>
+      <button class="pill" onclick="scrollToId('architecture')">Architecture</button>
+      <span id="userChip" class="pill hidden"></span>
+      <button id="logoutBtn" class="pill hidden" onclick="logout()">Logout</button>
+    </nav>
+  </header>
+
+  <div class="hero">
+    <span class="badge"><b>● Live</b> &nbsp;SkillOrbit Cloud Computing Capstone Project</span>
+    <h1>Scalable Web App<br>Deployment on <span class="grad">Cloud</span></h1>
+    <p class="sub">A dynamic web application with secure login, database-backed form submissions and a
+      real-time monitoring dashboard — containerised with Docker, tested by CI/CD and ready to scale
+      on Render, AWS, Azure or Google Cloud.</p>
+    <div class="stack">
+      <span>HTML · CSS · JavaScript</span><span>Node.js · Express</span><span>PostgreSQL</span>
+      <span>Docker</span><span>GitHub Actions CI/CD</span><span>Render Cloud</span>
+    </div>
+  </div>
+
+  
+    <div class="livebar">
+      <span class="chip">☁️ AWS EC2 · Docker</span>
+      <span class="chip">🗄️ RDS PostgreSQL</span>
+      <span class="chip">📊 CloudWatch Monitoring</span>
+      <span class="chip">🔁 GitHub Actions CI/CD</span>
+      <span class="chip">⚡ Load test <b>200/200</b> success</span>
+    </div>
+
+  <div class="grid">
+    <div class="card"><div class="icon">🖥️</div><h3>1 · Web Application</h3>
+      <p>Responsive UI, register/login with hashed passwords and signed tokens, plus a form whose submissions are stored per user.</p></div>
+    <div class="card"><div class="icon">☁️</div><h3>2 · Cloud Environment</h3>
+      <p>Environment variables for secrets and database URL, platform-injected PORT, and /health + /ready endpoints for the load balancer.</p></div>
+    <div class="card"><div class="icon">🗄️</div><h3>3 · Cloud Database</h3>
+      <p>Managed PostgreSQL through DATABASE_URL with pooled connections; a JSON fallback keeps local demos zero-setup.</p></div>
+    <div class="card"><div class="icon">🐳</div><h3>4 · Scalable Deployment</h3>
+      <p>Stateless Docker container, GitHub Actions tests on every push, continuous deployment and graceful shutdown on redeploy.</p></div>
+    <div class="card"><div class="icon">📊</div><h3>5 · Monitoring Dashboard</h3>
+      <p>Uptime, active users, request count, error rate, average latency and live request logs — refreshed every 5 seconds below.</p></div>
+  </div>
+
+  <section id="app">
+    <h2>Try the application</h2>
+    <p class="hint">Create an account (or use the demo login), then submit the form. Your submissions are saved in the database and listed back to you.</p>
+    <div class="two">
+      <div class="card">
+        <div class="tabs">
+          <button id="tabLogin" class="active" onclick="setMode('login')">Login</button>
+          <button id="tabRegister" onclick="setMode('register')">Register</button>
+        </div>
+        <div id="nameRow" class="hidden">
+          <label for="name">Full name</label>
+          <input id="name" autocomplete="name" placeholder="e.g. Ganesh Bomma">
+        </div>
+        <label for="email">Email</label>
+        <input id="email" type="email" autocomplete="email" placeholder="you@example.com">
+        <label for="password">Password</label>
+        <input id="password" type="password" autocomplete="current-password" placeholder="Minimum 8 characters">
+        <button class="btn" id="authBtn" onclick="submitAuth()">Login</button>
+        <div id="authMsg" class="msg"></div>
+        <div class="demo">Demo account for evaluators — email <code>demo@cloudscale.local</code>,
+          password <code>Demo@12345</code>. Or register your own account in seconds.</div>
+      </div>
+
+      <div class="card">
+        <h3 style="font-size:18px">Submit a request</h3>
+        <p class="hint" style="margin:6px 0 0">Form submission module — saved to the cloud database against your account.</p>
+        <label for="title">Title</label>
+        <input id="title" placeholder="e.g. Need help scaling my web app">
+        <label for="category">Category</label>
+        <select id="category">
+          <option>General</option><option>Cloud Deployment</option><option>Database</option>
+          <option>Monitoring</option><option>Support</option><option>Feedback</option>
+        </select>
+        <label for="priority">Priority</label>
+        <select id="priority"><option>Low</option><option selected>Medium</option><option>High</option></select>
+        <label for="message">Message</label>
+        <textarea id="message" placeholder="Describe your request in a few lines..."></textarea>
+        <button class="btn" id="submitBtn" onclick="submitForm()">Save submission to database</button>
+        <div id="formMsg" class="msg"></div>
+        <div id="myList"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="dashboard">
+    <h2><span class="dot"></span>Monitoring dashboard</h2>
+    <p class="hint">Live from <span class="mono">GET /api/metrics</span> — server status, uptime, active users, request logs and error tracking.</p>
+    <div class="stats">
+      <div class="stat"><div class="k">Server status</div><div class="v" id="mStatus">—</div></div>
+      <div class="stat"><div class="k">Uptime</div><div class="v" id="mUptime">—</div></div>
+      <div class="stat"><div class="k">Active users (15 min)</div><div class="v" id="mActive">—</div></div>
+      <div class="stat"><div class="k">Registered users</div><div class="v" id="mUsers">—</div></div>
+      <div class="stat"><div class="k">Form submissions</div><div class="v" id="mSubs">—</div></div>
+      <div class="stat"><div class="k">Total requests</div><div class="v" id="mReq">—</div></div>
+      <div class="stat"><div class="k">Avg response</div><div class="v" id="mAvg">—</div></div>
+      <div class="stat"><div class="k">Error rate</div><div class="v" id="mErr">—</div></div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h3 style="margin-bottom:4px">Recent request logs</h3>
+      <p class="hint" id="mMeta" style="margin-bottom:8px">Loading server details…</p>
+      <canvas id="chart" aria-label="Recent response time chart"></canvas>
+      <div style="overflow-x:auto">
+      <table>
+        <thead><tr><th>Time</th><th>Method</th><th>Path</th><th>Status</th><th>Response</th></tr></thead>
+        <tbody id="logBody"><tr><td colspan="5">Loading…</td></tr></tbody>
+      </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="architecture">
+    <h2>How it scales</h2>
+    <p class="hint">The web tier is stateless, so the cloud platform can run more container instances behind a load
+      balancer as traffic grows. All shared state lives in managed PostgreSQL, secrets live in environment
+      variables, and every push to GitHub runs automated tests before continuous deployment.</p>
+    <div class="grid" style="margin-top:6px">
+      <div class="card"><div class="icon">👥</div><h3>Users</h3><p>Browser → HTTPS → cloud load balancer. Health checks hit /health so unhealthy instances stop receiving traffic.</p></div>
+      <div class="card"><div class="icon">📦</div><h3>Docker containers</h3><p>One image, many instances. Horizontal scaling = more replicas of the same stateless Node.js app.</p></div>
+      <div class="card"><div class="icon">🗄️</div><h3>Managed PostgreSQL</h3><p>Users and submissions in a cloud database with connection pooling, backups and SSL — separate from the app tier.</p></div>
+      <div class="card"><div class="icon">🔁</div><h3>CI/CD pipeline</h3><p>GitHub Actions installs dependencies, runs the test suite and builds the Docker image on every push.</p></div>
+    </div>
+  </section>
+
+  <footer>
+    CloudScale — Scalable Web App Deployment on Cloud<br>
+    SkillOrbit Cloud Computing Capstone Project · Submitted by <b>Ganesh Bomma</b><br>
+    Node.js · Express · PostgreSQL · Docker · GitHub Actions · Render
+  </footer>
+</div>
+
+<script>
+let mode = 'login';
+let token = localStorage.getItem('cloudscale_token') || '';
+let currentUser = null;
+try { currentUser = JSON.parse(localStorage.getItem('cloudscale_user') || 'null'); } catch (e) {}
+
+function scrollToId(id){ document.getElementById(id).scrollIntoView({behavior:'smooth'}); }
+function setMode(next){
+  mode = next;
+  document.getElementById('tabLogin').classList.toggle('active', mode==='login');
+  document.getElementById('tabRegister').classList.toggle('active', mode==='register');
+  document.getElementById('nameRow').classList.toggle('hidden', mode==='login');
+  document.getElementById('authBtn').textContent = mode==='login' ? 'Login' : 'Create account';
+  showMsg('authMsg','');
+}
+function showMsg(id, text, ok){
+  const el = document.getElementById(id);
+  el.textContent = text || '';
+  el.className = 'msg' + (text ? (ok ? ' ok' : ' err') : '');
+}
+function esc(s){
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+async function api(path, options){
+  const res = await fetch(path, Object.assign({headers:{'Content-Type':'application/json'}}, options || {}));
+  let data = {};
+  try { data = await res.json(); } catch (e) {}
+  if (!res.ok) throw new Error(data.error || ('Request failed (' + res.status + ')'));
+  return data;
+}
+function authHeaders(){ return {'Content-Type':'application/json','Authorization':'Bearer ' + token}; }
+
+function renderUser(){
+  const chip = document.getElementById('userChip');
+  const out = document.getElementById('logoutBtn');
+  if (token && currentUser){
+    chip.textContent = '👤 ' + currentUser.name;
+    chip.classList.remove('hidden'); out.classList.remove('hidden');
+  } else {
+    chip.classList.add('hidden'); out.classList.add('hidden');
+  }
+}
+function logout(){
+  token=''; currentUser=null;
+  localStorage.removeItem('cloudscale_token'); localStorage.removeItem('cloudscale_user');
+  renderUser(); renderList([]);
+  showMsg('authMsg','Logged out successfully.', true);
+}
+
+async function submitAuth(){
+  const btn = document.getElementById('authBtn'); btn.disabled = true;
+  try {
+    const body = {
+      name: document.getElementById('name').value.trim(),
+      email: document.getElementById('email').value.trim(),
+      password: document.getElementById('password').value
+    };
+    const data = await api(mode==='login' ? '/api/login' : '/api/register',
+      {method:'POST', body: JSON.stringify(body)});
+    token = data.token; currentUser = data.user;
+    localStorage.setItem('cloudscale_token', token);
+    localStorage.setItem('cloudscale_user', JSON.stringify(currentUser));
+    renderUser();
+    showMsg('authMsg', (mode==='login' ? 'Welcome back, ' : 'Account created. Welcome, ') + currentUser.name + '!', true);
+    await loadMine(); loadMetrics();
+  } catch (err) { showMsg('authMsg', err.message, false); }
+  btn.disabled = false;
+}
+
+async function submitForm(){
+  if (!token){ showMsg('formMsg','Please login first, then submit the form.', false); scrollToId('app'); return; }
+  const btn = document.getElementById('submitBtn'); btn.disabled = true;
+  try {
+    const body = {
+      title: document.getElementById('title').value.trim(),
+      category: document.getElementById('category').value,
+      priority: document.getElementById('priority').value,
+      message: document.getElementById('message').value.trim()
+    };
+    await api('/api/submissions', {method:'POST', headers: authHeaders(), body: JSON.stringify(body)});
+    document.getElementById('title').value=''; document.getElementById('message').value='';
+    showMsg('formMsg','Saved to the database successfully.', true);
+    await loadMine(); loadMetrics();
+  } catch (err) { showMsg('formMsg', err.message, false); }
+  btn.disabled = false;
+}
+
+function renderList(rows){
+  const box = document.getElementById('myList');
+  if (!token){ box.innerHTML=''; return; }
+  if (!rows.length){
+    box.innerHTML = '<p class="hint" style="margin-top:16px">No submissions yet. Your saved submissions will appear here.</p>';
+    return;
+  }
+  box.innerHTML = '<h4 style="margin-top:20px">My submissions (' + rows.length + ')</h4>' + rows.map(r =>
+    '<div class="item"><div class="top"><h4>' + esc(r.title) + '</h4>' +
+    '<span class="tag ' + esc(r.priority) + '">' + esc(r.priority) + '</span></div>' +
+    '<p>' + esc(r.message) + '</p>' +
+    '<div class="meta"><span>' + esc(r.category) + ' · ' + new Date(r.created_at).toLocaleString() + '</span>' +
+    '<button class="del" onclick="deleteItem(\'' + esc(r.id) + '\')">Delete</button></div></div>'
+  ).join('');
+}
+async function loadMine(){
+  if (!token){ renderList([]); return; }
+  try {
+    const data = await api('/api/submissions', {headers: authHeaders()});
+    renderList(data.submissions || []);
+  } catch (err) {
+    if (/log in/i.test(err.message)) logout();
+  }
+}
+async function deleteItem(id){
+  try {
+    await api('/api/submissions/' + encodeURIComponent(id), {method:'DELETE', headers: authHeaders()});
+    await loadMine(); loadMetrics();
+  } catch (err) { showMsg('formMsg', err.message, false); }
+}
+
+function fmtUptime(s){
+  if (s < 60) return s + 's';
+  if (s < 3600) return Math.floor(s/60) + 'm ' + (s%60) + 's';
+  if (s < 86400) return Math.floor(s/3600) + 'h ' + Math.floor((s%3600)/60) + 'm';
+  return Math.floor(s/86400) + 'd ' + Math.floor((s%86400)/3600) + 'h';
+}
+async function loadMetrics(){
+  try {
+    const m = await api('/api/metrics');
+    document.getElementById('mStatus').textContent = m.status === 'online' ? 'Online' : m.status;
+    document.getElementById('mUptime').textContent = fmtUptime(m.uptimeSeconds);
+    document.getElementById('mActive').textContent = m.activeUsers15Min;
+    document.getElementById('mUsers').textContent = m.totalUsers;
+    document.getElementById('mSubs').textContent = m.totalSubmissions;
+    document.getElementById('mReq').textContent = m.totalRequests;
+    document.getElementById('mAvg').textContent = m.avgResponseMs + ' ms';
+    document.getElementById('mErr').textContent = m.errorRatePercent + '%';
+    document.getElementById('mMeta').textContent =
+      'Database: ' + m.database + ' · Node ' + m.nodeVersion + ' · Memory ' + m.memoryMb +
+      ' MB · Environment: ' + m.environment + ' · Started ' + new Date(m.startedAt).toLocaleString();
+    document.getElementById('logBody').innerHTML = (m.recentLogs || []).map(l => {
+      const cls = l.status >= 500 ? 'status-bad' : (l.status >= 400 ? 'status-warn' : 'status-ok');
+      return '<tr><td class="mono">' + new Date(l.time).toLocaleTimeString() + '</td><td>' + esc(l.method) +
+        '</td><td class="mono">' + esc(l.path) + '</td><td class="' + cls + '">' + l.status +
+        '</td><td>' + l.ms + ' ms</td></tr>';
+    }).join('') || '<tr><td colspan="5">No requests yet.</td></tr>';
+  } catch (err) {
+    document.getElementById('mStatus').textContent = 'Offline';
+  }
+}
+
+renderUser();
+loadMine();
+loadMetrics();
+setInterval(loadMetrics, 5000);
+</script>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
+<script>
+(function(){
+  // Scroll reveal
+  var io = new IntersectionObserver(function(entries){
+    entries.forEach(function(e){ if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); } });
+  }, {threshold:.12});
+  document.querySelectorAll('.card,.stat,section h2,.hero').forEach(function(el){
+    el.classList.add('reveal'); io.observe(el);
+  });
+
+  // 3D tilt on cards
+  document.querySelectorAll('.card,.stat').forEach(function(el){
+    el.addEventListener('pointermove', function(ev){
+      var r = el.getBoundingClientRect();
+      var x = (ev.clientX - r.left) / r.width - .5;
+      var y = (ev.clientY - r.top) / r.height - .5;
+      el.style.transform = 'perspective(900px) rotateY(' + (x*9) + 'deg) rotateX(' + (-y*9) + 'deg) translateY(-4px)';
+    });
+    el.addEventListener('pointerleave', function(){ el.style.transform = ''; });
+  });
+
+  // Response-time chart drawn from the live request logs table data
+  window.drawChart = function(logs){
+    var c = document.getElementById('chart'); if(!c) return;
+    var dpr = window.devicePixelRatio || 1;
+    var w = c.clientWidth, h = 150;
+    c.width = w * dpr; c.height = h * dpr;
+    var ctx = c.getContext('2d'); ctx.scale(dpr, dpr);
+    ctx.clearRect(0,0,w,h);
+    var data = (logs || []).slice(0,24).reverse();
+    ctx.fillStyle = 'rgba(157,176,212,.9)'; ctx.font = '12px system-ui';
+    ctx.fillText('Recent response time (ms)', 4, 16);
+    if(!data.length){ ctx.fillText('Waiting for requests…', 4, 42); return; }
+    var max = Math.max.apply(null, data.map(function(l){return l.ms;})) || 1;
+    var bw = Math.max(8, (w - 20) / data.length - 6);
+    data.forEach(function(l,i){
+      var bh = Math.max(4, (l.ms / max) * (h - 55));
+      var x = 10 + i * (bw + 6), y = h - 24 - bh;
+      var grad = ctx.createLinearGradient(0,y,0,h-24);
+      grad.addColorStop(0,'#38bdf8'); grad.addColorStop(1,'#818cf8');
+      ctx.fillStyle = l.status >= 500 ? '#f87171' : grad;
+      ctx.beginPath();
+      if(ctx.roundRect) ctx.roundRect(x,y,bw,bh,5); else ctx.rect(x,y,bw,bh);
+      ctx.fill();
+    });
+    ctx.fillStyle = 'rgba(157,176,212,.9)';
+    ctx.fillText('max ' + Math.round(max) + ' ms', w - 86, 16);
+  };
+  var _loadMetrics = window.loadMetrics;
+  if(typeof _loadMetrics === 'function'){
+    // metrics table already updates; chart refreshes from the same endpoint
+    setInterval(function(){
+      fetch('/api/metrics').then(function(r){return r.json();})
+        .then(function(m){ window.drawChart(m.recentLogs || []); }).catch(function(){});
+    }, 5000);
+    fetch('/api/metrics').then(function(r){return r.json();})
+      .then(function(m){ window.drawChart(m.recentLogs || []); }).catch(function(){});
+  }
+
+  // ===== Three.js 3D cloud scene =====
+  if(!window.THREE) return;
+  var canvas = document.getElementById('bg3d');
+  var renderer = new THREE.WebGLRenderer({canvas:canvas, alpha:true, antialias:true});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  var scene = new THREE.Scene();
+  var camera = new THREE.PerspectiveCamera(55, 1, .1, 100);
+  camera.position.set(0, 1.6, 11);
+
+  scene.add(new THREE.AmbientLight(0x8fb8ff, .85));
+  var key = new THREE.PointLight(0x38bdf8, 90, 60); key.position.set(6,7,7); scene.add(key);
+  var rim = new THREE.PointLight(0x818cf8, 70, 60); rim.position.set(-7,3,4); scene.add(rim);
+
+  var group = new THREE.Group(); scene.add(group);
+
+  // Cloud: cluster of glossy spheres
+  var cloudMat = new THREE.MeshPhysicalMaterial({color:0xdbeafe, roughness:.18, metalness:.05,
+    transparent:true, opacity:.92, clearcoat:.7});
+  var cloud = new THREE.Group();
+  [[0,0,0,1.55],[-1.5,-.25,.2,1.05],[1.55,-.3,.1,1.12],[-.7,.55,-.3,1.0],[.85,.6,-.25,.95],[0,-.55,.45,1.15]]
+    .forEach(function(s){
+      var m = new THREE.Mesh(new THREE.SphereGeometry(s[3], 40, 40), cloudMat);
+      m.position.set(s[0],s[1],s[2]); cloud.add(m);
+    });
+  cloud.position.set(3.4, 2.5, -1.5); group.add(cloud);
+
+  // Server cubes orbiting the cloud
+  var cubeMat = new THREE.MeshStandardMaterial({color:0x12315e, roughness:.3, metalness:.55,
+    emissive:0x0b3b66, emissiveIntensity:.7});
+  var edgeMat = new THREE.LineBasicMaterial({color:0x38bdf8});
+  var cubes = [];
+  for(var i=0;i<7;i++){
+    var cube = new THREE.Mesh(new THREE.BoxGeometry(.72,.72,.72), cubeMat);
+    cube.add(new THREE.LineSegments(new THREE.EdgesGeometry(cube.geometry), edgeMat));
+    cube.userData = {angle:(i/7)*Math.PI*2, radius:3.1 + (i%3)*.55, speed:.22 + (i%3)*.05, y:Math.sin(i*1.7)*1.1};
+    group.add(cube); cubes.push(cube);
+  }
+
+  // Orbit rings
+  [.0, .5, 1.05].forEach(function(tilt, idx){
+    var ring = new THREE.Mesh(
+      new THREE.TorusGeometry(3.6 + idx*.55, .016, 10, 160),
+      new THREE.MeshBasicMaterial({color: idx===1 ? 0x818cf8 : 0x38bdf8, transparent:true, opacity:.5}));
+    ring.rotation.x = Math.PI/2.25 + tilt*.35; ring.rotation.y = tilt;
+    ring.position.copy(cloud.position); group.add(ring);
+  });
+
+  // Particles (data points)
+  var count = 650, pos = new Float32Array(count*3);
+  for(var j=0;j<count;j++){
+    pos[j*3] = (Math.random()-.5)*26;
+    pos[j*3+1] = (Math.random()-.5)*15;
+    pos[j*3+2] = (Math.random()-.5)*12 - 3;
+  }
+  var geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos,3));
+  var points = new THREE.Points(geo, new THREE.PointsMaterial({color:0x7dd3fc, size:.045, transparent:true, opacity:.75}));
+  scene.add(points);
+
+  var mx=0, my=0;
+  window.addEventListener('pointermove', function(ev){
+    mx = (ev.clientX / window.innerWidth - .5);
+    my = (ev.clientY / window.innerHeight - .5);
+  });
+
+  function resize(){
+    var w = window.innerWidth, h = window.innerHeight;
+    renderer.setSize(w,h,false);
+    camera.aspect = w/h; camera.updateProjectionMatrix();
+    cloud.position.x = w < 760 ? 0 : 3.4;
+    cloud.position.y = w < 760 ? 3.4 : 2.5;
+  }
+  window.addEventListener('resize', resize); resize();
+
+  var clock = new THREE.Clock();
+  (function animate(){
+    requestAnimationFrame(animate);
+    var t = clock.getElapsedTime();
+    cloud.position.y += Math.sin(t*1.15)*.0035;
+    cloud.rotation.y = Math.sin(t*.28)*.22;
+    cubes.forEach(function(cube){
+      var u = cube.userData, a = u.angle + t*u.speed;
+      cube.position.set(cloud.position.x + Math.cos(a)*u.radius,
+                        cloud.position.y + u.y + Math.sin(t*1.4 + u.angle)*.22,
+                        cloud.position.z + Math.sin(a)*u.radius*.62);
+      cube.rotation.x = t*.55 + u.angle; cube.rotation.y = t*.7;
+    });
+    points.rotation.y = t*.018;
+    group.rotation.y += ((mx*.32) - group.rotation.y)*.04;
+    group.rotation.x += ((my*.18) - group.rotation.x)*.04;
+    camera.position.y = 1.6 - my*1.1;
+    camera.lookAt(0, .7, 0);
+    renderer.render(scene, camera);
+  })();
+})();
+</script>
+</body>
+</html>

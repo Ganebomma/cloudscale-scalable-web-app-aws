@@ -1,0 +1,34 @@
+# Local full stack: app + PostgreSQL (mirrors the cloud setup)
+services:
+  app:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      SESSION_SECRET: local-compose-secret-change-me
+      DATABASE_URL: postgresql://cloudscale:cloudscale@db:5432/cloudscale
+      SEED_DEMO: "true"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: cloudscale
+      POSTGRES_PASSWORD: cloudscale
+      POSTGRES_DB: cloudscale
+    volumes:
+      - cloudscale-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cloudscale"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  cloudscale-db:
